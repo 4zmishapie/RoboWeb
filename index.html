@@ -366,6 +366,7 @@ const REGISTER = {
   // untuk supabase (kalau type='supabase'):
   supaUrl: '', supaKey: '', table: 'pengguna',
   blockIfOffline: false,  // true = wajib hantar berjaya baru boleh masuk
+  debug: false,           // true = papar mesej hantar berjaya/gagal (untuk uji)
 };
 const RW_USER_KEY = 'roboweb_user_v1';
 
@@ -376,8 +377,8 @@ function saveUser(u){ try{ localStorage.setItem(RW_USER_KEY, JSON.stringify(u));
 
 async function sendRegistration(payload){
   if(REGISTER.type==='gas'){
-    if(!REGISTER.endpoint) throw new Error('no-endpoint');
-    await fetch(REGISTER.endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+    if(!REGISTER.endpoint) throw new Error('endpoint GAS kosong');
+    await fetch(REGISTER.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
     return true;
   }
   if(REGISTER.type==='supabase'){
@@ -411,9 +412,15 @@ function initGate(){
     if(!emailOk(emel)){ err.textContent='Emel tidak sah.'; return; }
     const payload={nama, emel, sekolah, masa:new Date().toISOString()};
     btn.disabled=true; btn.textContent='Menghantar…';
-    let sent=false;
+    let sent=false, errMsg='';
     try{ await sendRegistration(payload); sent=true; }
-    catch(e){ sent=false; }
+    catch(e){ sent=false; errMsg=(e&&e.message)||String(e); }
+    console.log('[RoboWeb daftar]', sent?'OK dihantar':'GAGAL', errMsg||'', payload);
+    if(REGISTER.debug){
+      alert(sent
+        ? 'RoboWeb: data DIHANTAR ✓\nRefresh Google Sheet kau untuk lihat baris baharu.\n(Guna GAS: kadang "OK" walau CORS — yang penting baris masuk Sheet.)'
+        : 'RoboWeb: hantar GAGAL ✗\nSebab: '+errMsg+'\n\nSemak:\n1) endpoint diisi?\n2) Deploy akses = Anyone?\n3) Sudah Deploy → New version?');
+    }
     if(!sent && REGISTER.blockIfOffline){
       err.textContent='Sambungan gagal. Cuba lagi.'; btn.disabled=false; btn.textContent='Mula Guna RoboWeb'; return;
     }
@@ -1543,6 +1550,7 @@ function wireApp(){
 }
 
 /* boot */
+window.roboResetDaftar = function(){ try{ localStorage.removeItem(RW_USER_KEY); }catch(e){} location.reload(); };
 applyBrand();
 initGate();
 drawStartCards();
